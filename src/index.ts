@@ -5,6 +5,7 @@ import {NotarizationClient, NotarizationClientReadOnly, TimeLock} from "@iota/no
 import {strict as assert} from "assert";
 import {Ed25519Keypair} from "@iota/iota-sdk/keypairs/ed25519";
 import {getNetwork, IotaClient, NetworkId} from "@iota/iota-sdk/client";
+import { Transaction } from '@iota/iota-sdk/transactions';
 import {getFaucetHost, requestIotaFromFaucetV0} from "@iota/iota-sdk/faucet";
 import {Ed25519KeypairSigner} from "@iota/iota-interaction-ts/node/test_utils";
 
@@ -25,7 +26,7 @@ async function getFundedNotarizationClient(iotaClient: IotaClient) {
     // Request funds from faucet to execute the transactions resulting from this example
     await requestFunds(signer.keyId());
 
-    const balance = await iotaClient.getBalance({ owner: signer.keyId() });
+    const balance = await iotaClient.getBalance({owner: signer.keyId()});
     if (balance.totalBalance === "0") {
         throw new Error("Balance is still 0");
     } else {
@@ -42,7 +43,7 @@ async function getFundedNotarizationClient(iotaClient: IotaClient) {
 export async function createLocked(): Promise<void> {
     console.log("Creating a simple locked notarization example");
 
-    const iotaClient = new IotaClient({ url: getNetwork(networkId).url });
+    const iotaClient = new IotaClient({url: getNetwork(networkId).url});
 
     // create a new client that offers notarization related functions
     const notarizationClient = await getFundedNotarizationClient(iotaClient);
@@ -54,7 +55,7 @@ export async function createLocked(): Promise<void> {
 
     // create a new Locked Notarization
     console.log("Building a simple locked notarization and publish it to the IOTA network");
-    const { output: notarization } = await notarizationClient
+    const {output: notarization} = await notarizationClient
         .createLocked()
         // Control the type of State data by choosing one of the `with...State` functions below.
         // Uncomment or comment the following lines to choose between string or byte State data.
@@ -106,8 +107,34 @@ export async function createLocked(): Promise<void> {
     console.log("🗑️ The notarization can only be destroyed after the delete lock expires");
 }
 
+async function test_bcs_deserialization(): Promise<void> {
+    console.log("Testing bcs deserialization");
+
+    const iotaClient = new IotaClient({url: getNetwork(networkId).url});
+
+    // create a new client that offers notarization related functions
+    const notarizationClient = await getFundedNotarizationClient(iotaClient);
+
+    let hashBytes = Uint8Array.from([14, 255, 0, 125, 64, 87, 11, 114, 108, 100]);
+    const metadata = "Document metadata e.g., version specifier";
+
+    // 3. Build locked notarization via SDK builder
+    const txBuilder = notarizationClient.createLocked()
+        .withBytesState(hashBytes, JSON.stringify(metadata))
+        .withImmutableDescription('description')
+        .withUpdatableMetadata('admin metadata')
+        .finish();
+
+    // 4. Get PTB bytes
+    const bytes = await txBuilder.transaction.buildProgrammableTransaction(notarizationClient);
+
+    // 5. Try to deserialize — BOTH fail ❌
+    Transaction.from(bytes);     // Error: Unknown value 5 for enum TransactionData
+    Transaction.fromKind(bytes); // Error: Unknown value 5 for enum TransactionKind
+}
+
 async function main(example?: string) {
-    await createLocked();
+    await test_bcs_deserialization();
 }
 
 main()
